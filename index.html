@@ -247,6 +247,7 @@ const NAZWY = {TWP:'trzebież wczesna', TPP:'trzebież późna', IB:'rębnia zup
 // kolory czynności: nasycone i od siebie dalekie (leśniczy 8.10: „bardziej wyraźne”), rozróżnialne także na wydruku;
 // kolejność tak, żeby pierwsze wybrane czynności dostały najbardziej odmienne barwy
 const PALETA = ['#e6194b','#1f5fe0','#2ca02c','#ff7f0e','#9b1fc2','#00a6c7','#e8c500','#d61fa8','#8b4a14','#0b2a8a','#7fbf00','#7a0019'];
+const PALETA_ZABIEGOW = ["#845781","#A9603F","#417D70","#597997","#947631","#8C6370","#60774B","#906A4F","#5C5D85","#4D7876","#9B6255","#6C6C5B"];
 const GATUNKI = {SO:'#e9c46a', SOS:'#e9c46a', DB:'#9c6644', BK:'#6a994e', BRZ:'#9ad1d4', MD:'#2a9d8f', LP:'#f4a261', OL:'#457b9d', OS:'#b8b8ff', GB:'#90a955', JW:'#cb997e', KL:'#e76f51', JS:'#bc6c25', DG:'#386641', SW:'#52796f'};
 const SKALE = [1000,2000,2500,3000,4000,5000,6000,7500,10000,12500,15000,20000,25000,30000,40000,50000,60000,75000,100000];
 const NAPISY = [2.1, 2.6, 3.2];   // mm na papierze: małe / średnie / duże
@@ -696,7 +697,7 @@ let KARTA = null, ARK = '';
 const LS = 'mapaTerenTest.v1';
 function zapiszUst(){ try { localStorage.setItem(LS, JSON.stringify({rok:ST.rok, cz:[...ST.cz.keys()], status:ST.status, pk:ST.pk, gr:ST.gr, grNr:ST.grNr, moje:ST.moje, bud:ST.bud, zew:ST.zew, szk:[...ST.szk], pz:[...ST.pz]})); } catch (e) {} }
 function wczytajUst(){ try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
-function kolorCz(cz){ return PALETA[ST.cz.get(cz) % PALETA.length]; }
+function kolorCz(cz){ return PALETA_ZABIEGOW[ST.cz.get(cz) % PALETA_ZABIEGOW.length]; }
 
 // ---- WGS84 → PL-1992 (EPSG:2180): odwzorowanie Gaussa-Krügera, szereg Krügera do n^4 (dokładność poniżej mm) ----
 function do1992(lat, lon){
