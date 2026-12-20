@@ -206,14 +206,17 @@ button,select,input,textarea{font:inherit;color:inherit}
  
 .drop{border:0;box-shadow:0 10px 40px #073b4920;margin-top:5vh}
 .drop h1{color:#07545b;margin:10px 0}
-.prawo{top:calc(54px + env(safe-area-inset-top,0px));gap:7px}
+.prawo{top:calc(49px + env(safe-area-inset-top,0px));gap:7px}
 .prawo button,.pill,.rok{border:0;border-radius:11px;box-shadow:0 2px 6px #00293335}
 .prawo button{position:relative;width:35px;height:35px;color:#064b51;font-size:19px;display:grid;place-items:center}
 .prawo button::after{content:'';position:absolute;inset:-2.5px}
 .prawo button svg{width:18px;height:18px}
-.pill,.rok{min-height:36px;color:#064b51}
-.pill[aria-label]{min-width:36px;font-size:16px}
 .gora{gap:4px}
+.gora .pill,.gora .rok{min-height:32px;color:#064b51;border-radius:9px}
+.gora .pill{padding-inline:5px}
+.gora .pill[aria-label]{min-width:32px;font-size:15px}
+.gora .pill svg{width:18px;height:18px}
+.gora .rok button{padding-inline:5px}
 @media(max-width:350px){.pill{padding:3px}.gora{gap:2px}.rok button{padding:3px}}
 @media(max-height:440px){.prawo{display:grid;grid-template-columns:repeat(2,1fr)}}
 #mTest{align-self:flex-start;display:flex;align-items:center;gap:9px;padding:4px 9px 4px 4px;border-radius:8px;background:#fffc;pointer-events:none;color:#073d42;font-size:11px;font-weight:700}
