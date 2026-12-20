@@ -229,6 +229,8 @@ button,select,input,textarea{font:inherit;color:inherit}
 .ark[data-panel=karta] .uchwyt{touch-action:none;width:84px;height:24px;margin:0 auto;background:linear-gradient(#8aa6a6,#8aa6a6) center/50px 5px no-repeat}
 }
 .wyn{min-height:44px}
+.szac-wyk-ponad{color:#9e292d;font-weight:700}
+.szac-wyk-blisko{color:#176442;font-weight:700}
 </style>
 </head><body>
 <input type="file" id="plik" hidden><input type="file" id="plikW" multiple hidden>
@@ -697,12 +699,24 @@ function odbiorSzacunku(s, sz, poz, odbiory){
   const dane = odbiory?.[pozycje[0].nr];
   return dane && Object.keys(dane).length ? {dane} : {uw:'Brak odbiorów z gatunkiem i sortymentem dla tej pozycji w paczce.'};
 }
+function progWykSzac(szac, wyk){
+  if (szac == null || wyk == null || !Number.isFinite(szac) || !Number.isFinite(wyk)) return '';
+  // Porównuj taką samą precyzję, jaka jest widoczna w tabeli.
+  const p = Math.round(szac * 100), w = Math.round(wyk * 100);
+  if (w > p) return 'ponad';
+  return p > 0 && w * 100 >= p * 95 ? 'blisko' : '';
+}
+function komorkaWykSzac(g, d){
+  if (!d) return `<td class='l'>—</td>`;
+  const stan = progWykSzac(g.m, d.m);
+  return `<td class='l${stan ? ' szac-wyk-' + stan : ''}'${stan ? " title='" + (stan === 'ponad' ? 'Powyżej szacunku' : '95–100% szacunku') + "'" : ''}>${fn(d.m, 2)}</td>`;
+}
 function szacHtml(s, odb){
   const gr = Object.create(null);
   for (const m of s.masy){ const kk = kluczSort(m.gat_kod, m.sortyment); const g = gr[kk] || (gr[kk] = {gat:S(m.gat_kod), srt:S(m.sortyment), m:0, kl:{}}); g.m += D(m.masa); const kl = S(m.kl_grub); if (kl && kl !== '-') g.kl[kl] = (g.kl[kl] || 0) + D(m.masa); }
   const dane = odb.dane || {};
   for (const [k, d] of Object.entries(dane)) if (!gr[k]) gr[k] = {gat:d.gat, srt:d.srt, m:null, kl:{}};
-  const wiersze = Object.entries(gr).sort(([, a], [, b]) => nat(a.gat, b.gat) || (b.m ?? 0) - (a.m ?? 0) || nat(a.srt, b.srt)).map(([k, g]) => `<tr><td>${esc(g.gat)}</td><td><b>${esc(g.srt)}</b></td><td class='l'>${g.m == null ? '—' : fn(g.m, 0)}</td><td class='l'>${dane[k] ? fn(dane[k].m, 2) : '—'}</td><td class='op'>${Object.entries(g.kl).sort(([a], [b]) => nat(a, b)).map(([kl, m]) => 'kl. ' + esc(kl) + ': ' + fn(m, 0)).join(', ')}</td></tr>`).join('');
+  const wiersze = Object.entries(gr).sort(([, a], [, b]) => nat(a.gat, b.gat) || (b.m ?? 0) - (a.m ?? 0) || nat(a.srt, b.srt)).map(([k, g]) => `<tr><td>${esc(g.gat)}</td><td><b>${esc(g.srt)}</b></td><td class='l'>${g.m == null ? '—' : fn(g.m, 2)}</td>${komorkaWykSzac(g, dane[k])}<td class='op'>${Object.entries(g.kl).sort(([a], [b]) => nat(a, b)).map(([kl, m]) => 'kl. ' + esc(kl) + ': ' + fn(m, 0)).join(', ')}</td></tr>`).join('');
   let pom = '';
   if (s.pomiar.length){
     const kol = ['kl1', 'kl2', 'kl3', 'kla', 'klb', 'klc'].filter(c => s.pomiar.some(r => D(r[c])));
@@ -714,7 +728,7 @@ function szacHtml(s, odb){
     `<div class='op'>${esc([s.rapt && 'raptularz ' + s.rapt, s.typ && 'typ ' + s.typ, s.dw && 'wprowadzony ' + dataPl(s.dw), s.dk && s.dk !== s.dw && 'poprawiony ' + dataPl(s.dk)].filter(Boolean).join(' · '))}</div>` +
     (s.uw ? `<div>Uwaga: ${esc(s.uw)}</div>` : '') +
     (wiersze ? `<table><tr><th>gat.</th><th>sortyment</th><th class='l'>Szac. m³</th><th class='l'>Wyk. m³</th><th>klasy grubości</th></tr>${wiersze}</table>` : '') +
-    `<div class='op'>${esc(odb.uw || 'Wyk. = drewno odebrane według wykazów z paczki. Kreska oznacza brak pozycji, nie zero.')}</div>` + pom + `</div>`;
+    `<div class='op'>${esc(odb.uw || 'Wyk. = drewno odebrane według wykazów z paczki. Czerwone: powyżej szacunku. Zielone: 95–100%. Kreska oznacza brak pozycji, nie zero.')}</div>` + pom + `</div>`;
 }
 
 // =========================================================================================
