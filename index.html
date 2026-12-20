@@ -485,7 +485,7 @@ function zbuduj(db){
   const lata = [...new Set(Object.values(poz).map(p => p.rok))].filter(x => x > 0).sort();
   const natDic = {}; for (const o of db.obiekty('f_prot_site_dic')) natDic[S(o.prot_site_cd)] = S(o.prot_site_name);
   const bezpiecznie = (f, zast) => { try { return f(); } catch (e) { console.warn(e); return zast; } };
-  return {lesn:LESN, nazwa, poz:Object.values(poz), lata, stosy:st.lista, szk:szkice(db, T, adr), tax:taksacja(db, adr), natDic,
+  return {lesn:LESN, nazwa, poz:Object.values(poz), lata, stosy:st.lista, odebSort:st.odebSort, szk:szkice(db, T, adr), tax:taksacja(db, adr), natDic,
     szac:bezpiecznie(() => szacunki(db), []), kontr:bezpiecznie(() => kontrole(db, Object.values(poz)), {})};
 } /* zmiana grupy czynności (leśniczy 19.11: 126a, 126f, 125d IB → IIA): SILP dokłada nową pozycję z planem 0 i uwagą „zm.gr.czynn.” w f_plan_info, a stara zostaje otwarta bez wykonania; nowa przejmuje plan starej, stara wypada z listy */ function zamianyCzynnosci(db, T, poz){ if (!T.f_plan_info) return; const zm = new Set(); for (const r of db.table(T.f_plan_info)) if (S(r[3]) === 'UWAGI' && /zm\.?\s*gr/i.test(S(r[4]))) zm.add(String(r[2])); for (const p of Object.values(poz)){ if (!zm.has(p.nr) || !poz[p.nr]) continue; const q = Object.values(poz).find(x => x !== p && !zm.has(x.nr) && x.adr === p.adr && x.rok === p.rok && x.typ === p.typ && !(x.mW > 0 || x.ilW > 0)); if (!q) continue; p.zamiast = q.cz; if (!p.mP) p.mP = q.mP; if (!p.ilP) p.ilP = q.ilP; if (!p.jedn) p.jedn = q.jedn; delete poz[q.nr]; } }
 // szacunki brakarskie (pomysł kolegi, 16.10): ac_lok = szacunek na wydzieleniu (adres, rok, czynność, typ),
@@ -534,7 +534,7 @@ function taksacja(db, adr){
 // stosy: numer jak w SILP z sub_stock_nr (kokpit, 8.10), sztuka liczona raz (najnowsza wersja W/S),
 // miejsce z c_wood_coord: [1] wykaz, [2] sub_stock_nr, [3] „latitude” = Y PL-1992, [4] „longitude” = X PL-1992
 function stosy(db, T, adr){
-  const wyn = {lista:[], odeb:{}};
+  const wyn = {lista:[], odeb:{}, odebSort:Object.create(null)};
   if (!T.c_wood_head || !T.c_wood_pos) return wyn;
   const hd = {}; for (const r of db.table(T.c_wood_head)) hd[S(r[2])] = {d:S(r[17]).slice(0, 10), a:r[18], p:S(r[11])};
   const xy = {};
@@ -555,7 +555,15 @@ function stosy(db, T, adr){
   const nrStosu = k => /^\d{8}$/.test(k) ? k.slice(2, 7).replace(/^0/, '') : k;
   const st = {};
   for (const [kSt, s] of Object.entries(szt)){
-    if (s.pp) wyn.odeb[s.pp] = (wyn.odeb[s.pp] || 0) + s.b;
+    if (s.pp) {
+      wyn.odeb[s.pp] = (wyn.odeb[s.pp] || 0) + s.b;
+      if (s.gat && s.srt && s.srt !== '?' && Number.isFinite(s.b) && s.b > 0){
+        const w = wyn.odebSort[s.pp] ||= Object.create(null);
+        const kl = kluczSort(s.gat, s.srt);
+        const row = w[kl] ||= {gat:s.gat, srt:s.srt, m:0};
+        row.m += s.b;
+      }
+    }
     const nr = nrStosu(kSt), kg = s.nr.slice(1, 3) + '|' + nr;
     const g = st[kg] || (st[kg] = {nr, wyk:s.nr, adr:klucz(adr[s.a]), stan:0, m:0, dat:s.pierw, k:{}, gat:{}, xy:null});
     g.stan += Math.max(0, s.q); g.m += s.b; if (s.pierw < g.dat) g.dat = s.pierw;
@@ -643,7 +651,7 @@ function opisWydz(k){
   }).join('') +
     `<div class='op'>Z paczki: numer protokołu, osoby i krótka uwaga; pełnej treści protokołu w niej nie ma.</div></div>`);
   const sz = M.szac.filter(s => s.adr === k);
-  if (sz.length) h.push(`<h3 id='kt-szac'>Szacunki brakarskie (${sz.length})</h3>` + sz.map(szacHtml).join(''));
+  if (sz.length) h.push(`<h3 id='kt-szac'>Szacunki brakarskie (${sz.length})</h3>` + sz.map(s => szacHtml(s, odbiorSzacunku(s, sz, M.poz, M.odebSort))).join(''));
   const hi = (t.hist || []).sort((a, b) => D(b.plan_year) - D(a.plan_year) || nat(nz(a.measure_cd), nz(b.measure_cd)));
   if (hi.length) h.push(`<h3>Historia zabiegów (mLas)</h3><table>` + hi.map(o => `<tr><td>${esc(nz(o.plan_year))}</td><td><b>${esc(nz(o.measure_cd))}</b> <span class='op'>${esc(NAZWY[nz(o.measure_cd)] || '')}</span></td><td class='l'>${nz(o.area) ? fn(D(o.area), 2) + ' ' + esc(jedn(o.unit_cd)) : ''}</td></tr>`).join('') + `</table>`);
   const sk = Object.values(M.szk).filter(s => s.adr === k);
@@ -676,10 +684,25 @@ const znKon = (f, k, fs) => ({x:f.lp.x - fs * 1.2 * k, y:f.lp.y + fs * .9 * k, r
 // przewija kartę do sekcji (po otwarciu z kliknięcia znacznika albo z listy)
 function doSekcji(id){ setTimeout(() => { const e = document.getElementById(id); if (e){ const kr = document.getElementById('karta'); if (kr && e.offsetParent === kr) kr.scrollTop = e.offsetTop - 8; else e.scrollIntoView({block:'start'}); e.classList.remove('blysk'); void e.offsetWidth; e.classList.add('blysk'); } }, 30); }
 // jeden szacunek: nagłówek, masy wg gatunku i sortymentu (z klasami grubości), pomiar z raptularza, jeśli jest w paczce
-function szacHtml(s){
-  const gr = {};
-  for (const m of s.masy){ const kk = S(m.gat_kod) + '|' + S(m.sortyment); const g = gr[kk] || (gr[kk] = {gat:S(m.gat_kod), srt:S(m.sortyment), m:0, kl:{}}); g.m += D(m.masa); const kl = S(m.kl_grub); if (kl && kl !== '-') g.kl[kl] = (g.kl[kl] || 0) + D(m.masa); }
-  const wiersze = Object.values(gr).sort((a, b) => nat(a.gat, b.gat) || b.m - a.m).map(g => `<tr><td>${esc(g.gat)}</td><td><b>${esc(g.srt)}</b></td><td class='l'>${fn(g.m, 0)}</td><td class='op'>${Object.entries(g.kl).sort((a, b) => nat(a[0], b[0])).map(([kl, m]) => 'kl. ' + esc(kl) + ': ' + fn(m, 0)).join(', ')}</td></tr>`).join('');
+function kluczSort(gat, srt){
+  const kod = x => S(x).toUpperCase().replace(/\s+/g, ' ');
+  return JSON.stringify([kod(gat), kod(srt)]);
+}
+function odbiorSzacunku(s, sz, poz, odbiory){
+  const kod = x => S(x).toUpperCase();
+  const pasuje = x => x.adr === s.adr && x.rok === s.rok && kod(x.cz) === kod(s.cz);
+  if (!s.adr || !s.rok || !kod(s.cz)) return {uw:'Brak jednoznacznego powiązania szacunku z zabiegiem.'};
+  const pozycje = poz.filter(p => p.typ === 'POZ' && pasuje(p));
+  if (pozycje.length !== 1 || sz.filter(pasuje).length !== 1) return {uw:'Nie można jednoznacznie przypisać odbioru do tego szacunku.'};
+  const dane = odbiory?.[pozycje[0].nr];
+  return dane && Object.keys(dane).length ? {dane} : {uw:'Brak odbiorów z gatunkiem i sortymentem dla tej pozycji w paczce.'};
+}
+function szacHtml(s, odb){
+  const gr = Object.create(null);
+  for (const m of s.masy){ const kk = kluczSort(m.gat_kod, m.sortyment); const g = gr[kk] || (gr[kk] = {gat:S(m.gat_kod), srt:S(m.sortyment), m:0, kl:{}}); g.m += D(m.masa); const kl = S(m.kl_grub); if (kl && kl !== '-') g.kl[kl] = (g.kl[kl] || 0) + D(m.masa); }
+  const dane = odb.dane || {};
+  for (const [k, d] of Object.entries(dane)) if (!gr[k]) gr[k] = {gat:d.gat, srt:d.srt, m:null, kl:{}};
+  const wiersze = Object.entries(gr).sort(([, a], [, b]) => nat(a.gat, b.gat) || (b.m ?? 0) - (a.m ?? 0) || nat(a.srt, b.srt)).map(([k, g]) => `<tr><td>${esc(g.gat)}</td><td><b>${esc(g.srt)}</b></td><td class='l'>${g.m == null ? '—' : fn(g.m, 0)}</td><td class='l'>${dane[k] ? fn(dane[k].m, 2) : '—'}</td><td class='op'>${Object.entries(g.kl).sort(([a], [b]) => nat(a, b)).map(([kl, m]) => 'kl. ' + esc(kl) + ': ' + fn(m, 0)).join(', ')}</td></tr>`).join('');
   let pom = '';
   if (s.pomiar.length){
     const kol = ['kl1', 'kl2', 'kl3', 'kla', 'klb', 'klc'].filter(c => s.pomiar.some(r => D(r[c])));
@@ -690,7 +713,8 @@ function szacHtml(s){
   return `<div style='margin:6px 0 10px'><div><b>${s.rok} ${esc(s.cz)}</b>${NAZWY[s.cz] ? ' ' + esc(NAZWY[s.cz]) : ''} · <b>${fn(s.masa, 0)} m³</b>${s.pow ? ' · ' + fn(s.pow, 2) + ' ha' : ''}</div>` +
     `<div class='op'>${esc([s.rapt && 'raptularz ' + s.rapt, s.typ && 'typ ' + s.typ, s.dw && 'wprowadzony ' + dataPl(s.dw), s.dk && s.dk !== s.dw && 'poprawiony ' + dataPl(s.dk)].filter(Boolean).join(' · '))}</div>` +
     (s.uw ? `<div>Uwaga: ${esc(s.uw)}</div>` : '') +
-    (wiersze ? `<table><tr><th>gat.</th><th>sortyment</th><th class='l'>m³</th><th>klasy grubości</th></tr>${wiersze}</table>` : '') + pom + `</div>`;
+    (wiersze ? `<table><tr><th>gat.</th><th>sortyment</th><th class='l'>Szac. m³</th><th class='l'>Wyk. m³</th><th>klasy grubości</th></tr>${wiersze}</table>` : '') +
+    `<div class='op'>${esc(odb.uw || 'Wyk. = drewno odebrane według wykazów z paczki. Kreska oznacza brak pozycji, nie zero.')}</div>` + pom + `</div>`;
 }
 
 // =========================================================================================
