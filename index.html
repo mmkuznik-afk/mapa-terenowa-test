@@ -208,7 +208,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 .drop h1{color:#07545b;margin:10px 0}
 .prawo{top:calc(54px + env(safe-area-inset-top,0px));gap:7px}
 .prawo button,.pill,.rok{border:0;border-radius:11px;box-shadow:0 2px 6px #00293335}
-.prawo button{width:40px;height:40px;color:#064b51;font-size:21px;display:grid;place-items:center}
+.prawo button{position:relative;width:35px;height:35px;color:#064b51;font-size:19px;display:grid;place-items:center}
+.prawo button::after{content:'';position:absolute;inset:-2.5px}
+.prawo button svg{width:18px;height:18px}
 .pill,.rok{min-height:36px;color:#064b51}
 .pill[aria-label]{min-width:36px;font-size:16px}
 .gora{gap:4px}
