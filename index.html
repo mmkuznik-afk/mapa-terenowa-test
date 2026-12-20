@@ -1151,14 +1151,23 @@ function rysujSel(){
 
 // ---- widok: przesuwanie palcem, szczypanie, kółko myszy -----------------------------------------
 function rozmiar(){ const r = document.getElementById('mapa').getBoundingClientRect(); return {l:r.left, t:r.top, w:r.width || window.innerWidth || 400, h:r.height || window.innerHeight || 700}; }
-let odswiezZaplanowane = false;
+let odswiezZaplanowane = false, przesuniecieZaplanowane = false;
+function przestawWidok(){
+  const svg = document.getElementById('svg'); if (!svg) return;
+  const r = rozmiar(), w = r.w * V.m, h = r.h * V.m;
+  svg.setAttribute('viewBox', `${(V.cx - w / 2).toFixed(2)} ${(-V.cy - h / 2).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  return true;
+}
+function zaplanujPrzesuniecie(){
+  if (przesuniecieZaplanowane) return;
+  przesuniecieZaplanowane = true;
+  requestAnimationFrame(() => { przesuniecieZaplanowane = false; przestawWidok(); });
+}
 function ustawWidok(){
   const sk=document.getElementById('skala');
   if(sk && V.m>0){const p=10**Math.floor(Math.log10(100*V.m)), n=[5,2,1].find(x=>x*p<=100*V.m)*p;
     sk.style.width=n/V.m+'px';sk.textContent=n>=1000?n/1000+' km':+n.toPrecision(3)+' m';}
-  const svg = document.getElementById('svg'); if (!svg) return;
-  const r = rozmiar(), w = r.w * V.m, h = r.h * V.m;
-  svg.setAttribute('viewBox', `${(V.cx - w / 2).toFixed(2)} ${(-V.cy - h / 2).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  if (!przestawWidok()) return;
   if (!odswiezZaplanowane){ odswiezZaplanowane = true; requestAnimationFrame(() => { odswiezZaplanowane = false; podpisy(); rysujGps(); }); }
 }
 // napisy w stałym rozmiarze na ekranie; litery wydzieleń dopiero po przybliżeniu
@@ -1257,7 +1266,7 @@ function podepnijMape(){
       drag.ruch = true;
       if (GPS.sledz){ GPS.sledz = false; odswiezGpsBtn(); }
       V.cx = drag.cx - (e.clientX - drag.x) * V.m; V.cy = drag.cy + (e.clientY - drag.y) * V.m;
-      ustawWidok();
+      zaplanujPrzesuniecie();
     }
   });
   const koniec = e => {
